@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101923"><title>Traffic AI Vision</title>
+<style>
+:root{color-scheme:dark;--bg:#0b121a;--panel:#142230;--panel2:#1d3040;--muted:#9bb0c1;--line:#2b4051;--accent:#5bd2b0;--red:#ff626d;--yellow:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b121a,#102131);font:15px system-ui,-apple-system,"Segoe UI",sans-serif;color:#edf5fb}
+main{max-width:980px;margin:auto;padding:18px 14px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h1{font-size:clamp(22px,4vw,32px);margin:0;letter-spacing:.04em}.sub{color:var(--muted);font-size:13px;margin-top:5px}
+.pill{border:1px solid #285e54;background:#12372f;color:#8ff0d2;border-radius:99px;padding:7px 11px;font-size:12px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.panel{background:#132230;border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 12px 35px #0003}
+.preview{position:relative;background:#05090d;border-radius:13px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center}
+video,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}canvas{pointer-events:none}.placeholder{text-align:center;color:var(--muted);padding:20px}.placeholder b{display:block;color:#eaf4fa;font-size:19px;margin:8px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.stat{background:var(--panel2);padding:12px;border-radius:12px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:27px;display:block;margin-top:3px}.unit{font-size:12px;color:var(--muted)}
+label{display:block;color:#c9d8e3;font-size:13px;margin:13px 0 6px}select,input{width:100%;padding:11px 12px;background:#0c1721;border:1px solid #355064;border-radius:10px;color:#edf5fb;font:inherit}
+button{border:0;border-radius:11px;padding:12px 14px;font:600 14px system-ui;cursor:pointer}.primary{background:var(--accent);color:#092019}.secondary{background:#263c4e;color:#eaf4fa;border:1px solid #3a566b}.danger{background:#49252d;color:#ffdfe2;border:1px solid #79404a}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:110px}
+.note{color:var(--muted);font-size:12px;line-height:1.55}.warning{border-left:3px solid var(--yellow);padding:9px 11px;background:#3a321c55;border-radius:8px;color:#f5e6b7;font-size:12px;line-height:1.55;margin-top:10px}
+.status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:9px 0}.dot{width:8px;height:8px;border-radius:50%;background:#788b9a}.dot.on{background:var(--accent);box-shadow:0 0 9px var(--accent)}
+.log{max-height:145px;overflow:auto;font-size:12px;color:#c1d1dc;line-height:1.6}.log div{padding:5px 0;border-bottom:1px solid #263a49}
+.hidden{display:none!important}.wide{margin-top:14px}.meter{height:7px;background:#263b4a;border-radius:9px;overflow:hidden;margin-top:8px}.meter i{display:block;width:0;height:100%;background:var(--accent)}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.top{align-items:flex-start}.panel{padding:12px}}
+</style>
+</head>
+<body><main>
+<header class="top"><div><h1>TRAFFIC AI VISION</h1><div class="sub">Live vehicle detection · iPadOS + Android</div></div><span class="pill">iPad + ANDROID · LIMIT 100 km/h</span></header>
+<div class="grid">
+<section class="panel">
+ <div class="top" style="margin-bottom:10px"><b>LIVE CAMERA VIEW</b><span class="pill" id="liveState">STANDBY</span></div>
+ <div class="preview" id="preview">
+  <video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas>
+  <div class="placeholder" id="placeholder">📷<b>กล้องยังไม่ทำงาน</b>รองรับ Safari บน iPad และ Chrome บน Android · กด “เปิดกล้อง” เพื่อเริ่ม</div>
+ </div>
+ <div class="status"><i class="dot" id="dot"></i><span id="status">รอเปิดกล้อง</span></div>
+ <div class="stats">
+  <div class="stat"><small>VEHICLES IN VIEW</small><strong id="count">0</strong></div>
+  <div class="stat"><small>FASTEST VERIFIED SPEED</small><strong id="speed">—</strong><span class="unit">km/h · ยังไม่มีค่าที่สอบเทียบ</span></div>
+ </div>
+ <div class="actions"><button class="primary" id="start">เปิดกล้อง</button><button class="secondary" id="stop" disabled>หยุดกล้อง</button></div>
+ <div class="note" style="margin-top:10px">ใช้งานได้บน Safari (iPadOS) และ Chrome (Android) ผ่าน HTTPS · การตรวจจับทำงานในเบราว์เซอร์ ต้องใช้อินเทอร์เน็ตเพื่อโหลดโมเดลครั้งแรก</div>
+</section>
+<aside class="panel">
+ <b>ตั้งค่าการตรวจจับ</b>
+ <label for="mode">รูปแบบการติดตั้งกล้อง</label>
+ <select id="mode"><option value="hand">ถือ iPad ถ่ายรถ (โหมดทดลอง)</option><option value="road">ตั้งกล้องริมถนน</option><option value="balcony">ตั้งกล้องบนระเบียง / หน้าบ้าน</option></select>
+ <label for="limit">ความเร็วแจ้งเตือน (km/h)</label><input id="limit" type="number" min="1" max="300" value="100">
+ <label for="distance">ระยะห่างระหว่างเส้นตรวจจับ (เมตร)</label><input id="distance" type="number" min="1" max="100" value="10">
+ <label for="classes">ประเภทยานพาหนะ</label><select id="classes"><option value="all">รถยนต์ รถบัส รถบรรทุก มอเตอร์ไซค์</option><option value="large">รถยนต์ รถบัส รถบรรทุก</option></select>
+ <div class="warning" id="modeWarning">โหมดถือ iPad: ภาพเคลื่อนตามมือและตำแหน่งกล้อง จึงไม่สามารถคำนวณความเร็วรถจริงได้อย่างน่าเชื่อถือ ระบบจะแสดงการตรวจจับเท่านั้น</div>
+ <div class="actions"><button class="secondary" id="calibrate">ตั้งค่าเส้นตรวจจับ</button><button class="secondary" id="sound">🔔 เสียงเตือน: เปิด</button></div>
+ <p class="note">สำหรับโหมดกล้องนิ่ง ให้ตั้งกล้องไม่ให้ขยับ กำหนดเส้น A และ B ในภาพ แล้วใส่ระยะจริงระหว่างเส้นทั้งสองเพื่อคำนวณจากเวลาที่รถผ่านเส้น</p>
+</aside>
+</div>
+<section class="panel wide">
+ <div class="top"><b>AI DETECTION LOG</b><span class="unit" id="modelState">โมเดลยังไม่โหลด</span></div>
+ <div class="meter"><i id="progress"></i></div><div class="log" id="log"><div>ระบบพร้อม รอเปิดกล้องและโหลด AI model</div></div>
+</section>
+<section class="panel wide">
+ <b>ข้อจำกัดและความแม่นยำ</b>
+ <p class="note">ระบบต้นแบบนี้ใช้โมเดล COCO-SSD สำหรับตรวจจับวัตถุ เช่น car, bus, truck และ motorcycle แต่โมเดลไม่ได้วัดความเร็วโดยตัวมันเอง การคำนวณความเร็วต้องใช้กล้องนิ่ง เส้นตรวจจับ และระยะจริงที่วัดไว้ โหมดถือ iPad ไม่ควรใช้เป็นเครื่องตรวจจับความเร็วหรือหลักฐานบังคับใช้กฎหมาย และค่าที่แสดงไม่ใช่ค่าที่ผ่านการรับรองมาตรวิทยา</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), video=$('video'), canvas=$('overlay'),ctx=canvas.getContext('2d');
+let stream=null,model=null,running=false,raf=0,soundOn=true,lastLog=0,tracks=[],nextId=1,lineA=.38,lineB=.62,calMode=false;
+const vehicleNames=['car','truck','bus','motorcycle'];
+function log(s){let d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(d);while($('log').children.length>30)$('log').lastChild.remove()}
+function modeNote(){let m=$('mode').value;$('modeWarning').textContent=m==='hand'?'โหมดถือ iPad: ภาพเคลื่อนตามมือและตำแหน่งกล้อง จึงไม่สามารถคำนวณความเร็วรถจริงได้อย่างน่าเชื่อถือ ระบบจะแสดงการตรวจจับเท่านั้น':'โหมดกล้องนิ่ง: วาง iPad ให้มั่นคง หันกล้องให้เห็นรถผ่านทั้งสองเส้น และวัดระยะจริงระหว่างเส้น A/B ก่อนใช้งาน';}
+$('mode').addEventListener('change',modeNote);
+$('sound').onclick=()=>{soundOn=!soundOn;$('sound').textContent='🔔 เสียงเตือน: '+(soundOn?'เปิด':'ปิด')};
+$('calibrate').onclick=()=>{calMode=!calMode;if(calMode){log('โหมดตั้งค่าเส้น: แตะภาพเพื่อกำหนดตำแหน่งเส้น A และ B');$('calibrate').textContent='เสร็จสิ้นการตั้งค่า'}else{$('calibrate').textContent='ตั้งค่าเส้นตรวจจับ';log('บันทึกตำแหน่งเส้นชั่วคราว A/B')}};
+canvas.addEventListener('click',e=>{if(!calMode)return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(!window._firstLine){lineA=x;window._firstLine=true;log('กำหนดเส้น A แล้ว แตะอีกครั้งเพื่อกำหนดเส้น B')}else{lineB=x;window._firstLine=false;calMode=false;$('calibrate').textContent='ตั้งค่าเส้นตรวจจับ';log('กำหนดเส้น B แล้ว')}});
+async function start(){
+ try{
+  $('start').disabled=true;$('status').textContent='กำลังขออนุญาตใช้กล้อง…';
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  video.srcObject=stream;await video.play();$('placeholder').classList.add('hidden');$('dot').classList.add('on');$('liveState').textContent='LIVE';$('status').textContent='กล้องทำงาน · กำลังโหลด AI';
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  if(!model){$('modelState').textContent='กำลังโหลดโมเดล…';model=await cocoSsd.load({base:'lite_mobilenet_v2'});$('modelState').textContent='COCO-SSD พร้อมใช้งาน';log('โหลดโมเดล AI สำเร็จ')}
+  running=true;$('stop').disabled=false;$('status').textContent='กำลังตรวจจับยานพาหนะ';detect();
+ }catch(e){log('เปิดกล้อง/โหลดโมเดลไม่สำเร็จ: '+e.message);$('status').textContent='ไม่สามารถเริ่มระบบได้';$('start').disabled=false}
+}
+async function detect(){
+ if(!running)return;
+ try{
+  if(video.readyState>=2){
+   const preds=await model.detect(video);
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   const allowed=$('classes').value==='all'?vehicleNames:['car','truck','bus'];
+   const found=preds.filter(p=>allowed.includes(p.class)&&p.score>.48);
+   $('count').textContent=found.length;
+   found.forEach(p=>{let [x,y,w,h]=p.bbox;ctx.strokeStyle='#45e0b4';ctx.lineWidth=Math.max(2,canvas.width/500);ctx.strokeRect(x,y,w,h);ctx.fillStyle='#45e0b4';ctx.font=`${Math.max(14,canvas.width/55)}px system-ui`;ctx.fillText(`${p.class} ${(p.score*100).toFixed(0)}%`,x,Math.max(18,y-6))});
+   // Draw guide lines; they are only a visual calibration aid.
+   if($('mode').value!=='hand'){ctx.strokeStyle='#ffd166';ctx.setLineDash([10,8]);[lineA,lineB].forEach((v,i)=>{let x=v*canvas.width;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();ctx.fillStyle='#ffd166';ctx.fillText(i?'B':'A',x+5,25)});ctx.setLineDash([])}
+   if(Date.now()-lastLog>4000&&found.length){log(found.length+' ยานพาหนะที่ตรวจพบ · ยังไม่มีความเร็วที่ยืนยันได้');lastLog=Date.now()}
+  }
+ }catch(e){console.warn(e)}
+ if(running)raf=requestAnimationFrame(detect);
+}
+function stop(){running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);$('placeholder').classList.remove('hidden');$('dot').classList.remove('on');$('liveState').textContent='STANDBY';$('status').textContent='หยุดกล้องแล้ว';$('start').disabled=false;$('stop').disabled=true;$('count').textContent='0';log('หยุดกล้อง')}
+$('start').onclick=start;$('stop').onclick=stop;modeNote();
+if(!navigator.mediaDevices?.getUserMedia){$('start').disabled=true;$('status').textContent='เบราว์เซอร์นี้ไม่รองรับกล้อง กรุณาเปิดผ่าน HTTPS ด้วย Safari บน iPad หรือ Chrome บน Android'}
+</script></body></html>
